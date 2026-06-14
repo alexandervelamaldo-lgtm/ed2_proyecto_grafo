@@ -18,12 +18,12 @@ import heapq
 
 
 class Grafo:
-    # Índice de cada costo dentro de la tupla (vecino, distancia, tiempo, peaje)
+    # Índice de cada costo en la tupla (vecino, distancia, tiempo, peaje)
     INDICES_COSTO = {"distancia": 1, "tiempo": 2, "peaje": 3}
 
     def __init__(self):
         self.adyacencia = defaultdict(list)
-        self.tipos_ciudad = {}  # nombre -> tipo (capital, normal, turistica...)
+        self.tipos_ciudad = {}  # nombre -> tipo (capital, normal, ...)
 
     # ------------------------------------------------------------------ #
     # Construcción y mutación del grafo
@@ -219,7 +219,7 @@ class Grafo:
     # Utilidades de costos / detalle
     # ------------------------------------------------------------------ #
     def _costos_camino(self, camino):
-        """Suma los costos (distancia, tiempo, peaje) a lo largo de un camino."""
+        """Suma los costos (distancia, tiempo, peaje) de un camino."""
         total = {"distancia": 0, "tiempo": 0, "peaje": 0}
         for i in range(len(camino) - 1):
             info = self.obtener_info_arista(camino[i], camino[i + 1])

@@ -37,9 +37,10 @@ class MapaService:
         g.tipos_ciudad.clear()
 
         departamentos = {
-            "La Paz": "capital", "Cochabamba": "capital", "Santa Cruz": "capital",
-            "Oruro": "normal", "Potosí": "normal", "Chuquisaca": "capital",
-            "Tarija": "normal", "Beni": "turistica", "Pando": "turistica",
+            "La Paz": "capital", "Cochabamba": "capital",
+            "Santa Cruz": "capital", "Chuquisaca": "capital",
+            "Oruro": "normal", "Potosí": "normal", "Tarija": "normal",
+            "Beni": "turistica", "Pando": "turistica",
         }
         for nombre, tipo in departamentos.items():
             g.agregar_ciudad(nombre, tipo)
@@ -77,7 +78,8 @@ class MapaService:
                     vistas.add(clave)
                     aristas.append({
                         "origen": ciudad, "destino": vecino,
-                        "distancia": int(dist), "tiempo": int(t), "peaje": int(p),
+                        "distancia": int(dist), "tiempo": int(t),
+                        "peaje": int(p),
                     })
         ciudades = [
             {"nombre": c, "tipo": g.tipos_ciudad.get(c, "normal")}
@@ -136,10 +138,13 @@ class MapaService:
                 peajes.append(int(peaje))
 
         total_rutas = sum(len(c) for c in g.adyacencia.values()) // 2
+        prom_dist = sum(distancias) // len(distancias) if distancias else 0
+        prom_tiempo = sum(tiempos) // len(tiempos) if tiempos else 0
+        prom_peaje = sum(peajes) // len(peajes) if peajes else 0
         return {
             "total_ciudades": len(g.adyacencia),
             "total_rutas": total_rutas,
-            "distancia_promedio": sum(distancias) // len(distancias) if distancias else 0,
-            "tiempo_promedio": sum(tiempos) // len(tiempos) if tiempos else 0,
-            "peaje_promedio": sum(peajes) // len(peajes) if peajes else 0,
+            "distancia_promedio": prom_dist,
+            "tiempo_promedio": prom_tiempo,
+            "peaje_promedio": prom_peaje,
         }

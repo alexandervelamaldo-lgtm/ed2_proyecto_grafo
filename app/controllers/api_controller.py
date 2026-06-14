@@ -15,6 +15,11 @@ def _servicio():
     return current_app.servicio_mapa
 
 
+def _error(mensaje, codigo=400):
+    """Construye una respuesta JSON de error uniforme."""
+    return jsonify({"error": mensaje}), codigo
+
+
 # ---------------------------------------------------------------------------
 # Visualización del grafo
 # ---------------------------------------------------------------------------
@@ -57,11 +62,13 @@ def api_todas_rutas():
         destino = data.get("destino", "").strip()
 
         if not origen or not destino:
-            return jsonify({"error": "Se requiere origen y destino"}), 400
+            return _error("Se requiere origen y destino")
         if origen == destino:
-            return jsonify({"error": "Origen y destino deben ser distintos"}), 400
-        if origen not in grafo.obtener_ciudades() or destino not in grafo.obtener_ciudades():
-            return jsonify({"error": "Alguna ciudad no existe"}), 400
+            return _error("Origen y destino deben ser distintos")
+
+        ciudades = grafo.obtener_ciudades()
+        if origen not in ciudades or destino not in ciudades:
+            return _error("Alguna ciudad no existe")
 
         rutas = grafo.dfs_todas_rutas(origen, destino)
         return jsonify({
@@ -69,7 +76,7 @@ def api_todas_rutas():
             "total": len(rutas), "rutas": rutas,
         })
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 500
+        return _error(str(e), 500)
 
 
 @api_bp.route("/matriz")
@@ -80,12 +87,14 @@ def api_matriz():
     if criterio not in ("distancia", "tiempo", "peaje"):
         criterio = "distancia"
     ciudades, matriz = grafo.obtener_matriz_adyacencia(criterio)
-    return jsonify({"criterio": criterio, "ciudades": ciudades, "matriz": matriz})
+    return jsonify(
+        {"criterio": criterio, "ciudades": ciudades, "matriz": matriz}
+    )
 
 
 @api_bp.route("/comparar", methods=["POST"])
 def api_comparar():
-    """Compara BFS y Dijkstra (los 3 criterios) para un mismo par de ciudades."""
+    """Compara BFS y Dijkstra (3 criterios) para un par de ciudades."""
     grafo = _servicio().grafo
     try:
         data = request.json or {}
@@ -93,9 +102,11 @@ def api_comparar():
         destino = data.get("destino", "").strip()
 
         if not origen or not destino or origen == destino:
-            return jsonify({"error": "Se requieren dos ciudades distintas"}), 400
-        if origen not in grafo.obtener_ciudades() or destino not in grafo.obtener_ciudades():
-            return jsonify({"error": "Alguna ciudad no existe"}), 400
+            return _error("Se requieren dos ciudades distintas")
+
+        ciudades = grafo.obtener_ciudades()
+        if origen not in ciudades or destino not in ciudades:
+            return _error("Alguna ciudad no existe")
 
         resultados = []
 
@@ -127,7 +138,7 @@ def api_comparar():
         return jsonify({"origen": origen, "destino": destino,
                         "resultados": resultados})
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 500
+        return _error(str(e), 500)
 
 
 # ---------------------------------------------------------------------------
@@ -143,9 +154,9 @@ def gestionar_ciudades():
             data = request.json or {}
             nombre = data.get("nombre", "").strip()
             if not nombre:
-                return jsonify({"error": "El nombre de la ciudad es requerido"}), 400
+                return _error("El nombre de la ciudad es requerido")
             if nombre in grafo.obtener_ciudades():
-                return jsonify({"error": "La ciudad ya existe"}), 400
+                return _error("La ciudad ya existe")
 
             grafo.agregar_ciudad(nombre, data.get("tipo", "normal"))
             servicio.guardar()
@@ -154,7 +165,7 @@ def gestionar_ciudades():
                 "total_ciudades": len(grafo.obtener_ciudades()),
             })
         except Exception as e:  # noqa: BLE001
-            return jsonify({"error": str(e)}), 500
+            return _error(str(e), 500)
 
     # GET
     try:
@@ -167,7 +178,7 @@ def gestionar_ciudades():
             for ciudad in grafo.obtener_ciudades()
         ])
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 500
+        return _error(str(e), 500)
 
 
 @api_bp.route("/eliminar-ciudad", methods=["POST"])
@@ -179,9 +190,9 @@ def eliminar_ciudad():
         data = request.json or {}
         ciudad = data.get("nombre", "").strip()
         if not ciudad:
-            return jsonify({"error": "Se requiere el nombre de la ciudad"}), 400
+            return _error("Se requiere el nombre de la ciudad")
         if ciudad not in grafo.obtener_ciudades():
-            return jsonify({"error": f"La ciudad {ciudad} no existe"}), 400
+            return _error(f"La ciudad {ciudad} no existe")
 
         conexiones_eliminadas = len(grafo.adyacencia.get(ciudad, []))
         grafo.eliminar_ciudad(ciudad)
@@ -192,7 +203,7 @@ def eliminar_ciudad():
             "ciudades_restantes": len(grafo.obtener_ciudades()),
         })
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": f"Error al eliminar ciudad: {e}"}), 500
+        return _error(f"Error al eliminar ciudad: {e}", 500)
 
 
 @api_bp.route("/ciudad/<nombre>")
@@ -214,7 +225,7 @@ def obtener_ciudad(nombre):
             "conexiones": len(grafo.adyacencia[nombre]),
             "rutas": conexiones,
         })
-    return jsonify({"error": "Ciudad no encontrada"}), 404
+    return _error("Ciudad no encontrada", 404)
 
 
 # ---------------------------------------------------------------------------
@@ -232,32 +243,34 @@ def gestionar_rutas():
             destino = data.get("destino", "").strip()
 
             if not origen or not destino:
-                return jsonify({"error": "Se requiere origen y destino"}), 400
+                return _error("Se requiere origen y destino")
             if origen == destino:
-                return jsonify({"error": "No se puede crear una ruta a la misma ciudad"}), 400
+                return _error("No se puede crear una ruta a la misma ciudad")
             if origen not in grafo.obtener_ciudades():
-                return jsonify({"error": f"La ciudad {origen} no existe"}), 400
+                return _error(f"La ciudad {origen} no existe")
             if destino not in grafo.obtener_ciudades():
-                return jsonify({"error": f"La ciudad {destino} no existe"}), 400
+                return _error(f"La ciudad {destino} no existe")
 
             try:
                 distancia = int(data.get("distancia", 0))
                 tiempo = int(data.get("tiempo", 0))
                 peaje = int(data.get("peaje", 0))
             except (ValueError, TypeError):
-                return jsonify({"error": "Los valores deben ser números válidos"}), 400
+                return _error("Los valores deben ser números válidos")
 
             if distancia <= 0 or tiempo <= 0 or peaje < 0:
-                return jsonify({"error": "Distancia y tiempo deben ser > 0 y el peaje >= 0"}), 400
+                return _error(
+                    "Distancia y tiempo deben ser > 0 y el peaje >= 0"
+                )
 
             if grafo.obtener_info_arista(origen, destino):
-                return jsonify({"error": "Esta ruta ya existe"}), 400
+                return _error("Esta ruta ya existe")
 
             grafo.agregar_arista(origen, destino, distancia, tiempo, peaje)
             servicio.guardar()
             return jsonify({"mensaje": "Ruta agregada correctamente"})
         except Exception as e:  # noqa: BLE001
-            return jsonify({"error": str(e)}), 500
+            return _error(str(e), 500)
 
     # GET
     try:
@@ -279,7 +292,7 @@ def gestionar_rutas():
             "rutas": sorted(rutas, key=lambda x: x["origen"]),
         })
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": str(e)}), 500
+        return _error(str(e), 500)
 
 
 @api_bp.route("/eliminar-carretera", methods=["POST"])
@@ -292,16 +305,21 @@ def eliminar_carretera():
         origen = data.get("origen", "").strip()
         destino = data.get("destino", "").strip()
         if not origen or not destino:
-            return jsonify({"error": "Se requieren origen y destino"}), 400
+            return _error("Se requieren origen y destino")
 
         info = grafo.obtener_info_arista(origen, destino)
         if not info:
-            return jsonify({"error": f"No existe carretera entre {origen} y {destino}"}), 400
+            return _error(
+                f"No existe carretera entre {origen} y {destino}"
+            )
 
         grafo.eliminar_arista(origen, destino)
         servicio.guardar()
         return jsonify({
-            "mensaje": f"Carretera entre {origen} y {destino} eliminada correctamente",
+            "mensaje": (
+                f"Carretera entre {origen} y {destino} "
+                "eliminada correctamente"
+            ),
             "carretera_eliminada": {
                 "distancia": int(info["distancia"]),
                 "tiempo": int(info["tiempo"]),
@@ -309,7 +327,7 @@ def eliminar_carretera():
             },
         })
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": f"Error al eliminar carretera: {e}"}), 500
+        return _error(f"Error al eliminar carretera: {e}", 500)
 
 
 # ---------------------------------------------------------------------------
@@ -320,7 +338,7 @@ def obtener_estadisticas():
     try:
         return jsonify(_servicio().estadisticas())
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": f"Error al calcular estadísticas: {e}"}), 500
+        return _error(f"Error al calcular estadísticas: {e}", 500)
 
 
 @api_bp.route("/reset", methods=["POST"])
@@ -329,10 +347,12 @@ def reset_grafo():
     servicio = _servicio()
     try:
         servicio.restaurar_ejemplo()
+        grafo = servicio.grafo
+        total_rutas = sum(len(c) for c in grafo.adyacencia.values()) // 2
         return jsonify({
             "mensaje": "Mapa de ejemplo restaurado correctamente",
-            "ciudades": len(servicio.grafo.obtener_ciudades()),
-            "rutas": sum(len(c) for c in servicio.grafo.adyacencia.values()) // 2,
+            "ciudades": len(grafo.obtener_ciudades()),
+            "rutas": total_rutas,
         })
     except Exception as e:  # noqa: BLE001
-        return jsonify({"error": f"Error al reiniciar: {e}"}), 500
+        return _error(f"Error al reiniciar: {e}", 500)
